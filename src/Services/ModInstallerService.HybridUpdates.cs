@@ -46,11 +46,15 @@ public partial class ModInstallerService
                 throw new InvalidDataException("The archive parts do not both match the installed mod name.");
 
             var registryBefore = _registry.Mods.ToArray();
-            // Matched by KIND, not exact type: a pak gaining a ModActor turns a PatchMod into a
-            // LogicMod between versions, and the old row must still be the one replaced - or both
-            // paks stay mounted.
-            var previous = registryBefore.Where(m => NexusModMatcher.KeyForInstalled(m.Name) == key &&
-                (IsPakKind(m.Type) || m.Type == ModType.LuaMod)).ToArray();
+            // The old pak row is matched on the new pak's exact type first. Only when there is no
+            // such row does the other pak kind count: a pak that gains a ModActor turns a PatchMod
+            // into a LogicMod between versions, and that old row must still be the one replaced -
+            // or both paks stay mounted. Not both kinds at once: "MyMod_P" reduces to the same key
+            // as "MyMod", and a separate patch mod by that name is not this mod's pak half.
+            var sameKey = registryBefore.Where(m => NexusModMatcher.KeyForInstalled(m.Name) == key).ToArray();
+            var oldPaks = sameKey.Where(m => m.Type == pak.Analysis.Type).ToArray();
+            if (oldPaks.Length == 0) oldPaks = sameKey.Where(m => IsPakKind(m.Type)).ToArray();
+            var previous = oldPaks.Concat(sameKey.Where(m => m.Type == ModType.LuaMod)).ToArray();
             if (!previous.Contains(selected) || previous.GroupBy(m => IsPakKind(m.Type)).Any(g => g.Count() > 1) ||
                 previous.Any(m => m.UpdateSource is { IsUsable: true } source &&
                     !string.Equals(source.RepositoryUrl, selected.UpdateSource?.RepositoryUrl, StringComparison.OrdinalIgnoreCase)))
