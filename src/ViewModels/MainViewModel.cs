@@ -399,7 +399,15 @@ public partial class MainViewModel : ObservableObject
     /// update that simply didn't happen.
     private async Task UpdateModAsync(ModInfo? mod)
     {
-        if (mod == null || _installer == null || _registry == null || IsBusy) return;
+        if (mod == null || _installer == null || _registry == null) return;
+
+        // Two installs at once would race over the registry and the same folders. Say so rather
+        // than leave a click that does nothing.
+        if (IsBusy)
+        {
+            LoggingService.Instance.Warn($"'{mod.Name}' wasn't updated: another operation is still running. Try again when it finishes.");
+            return;
+        }
 
         // The installer for the game this update belongs to, and the game it belongs to. Captured
         // because the download below is awaited with the window usable, and the fields are replaced
@@ -496,7 +504,11 @@ public partial class MainViewModel : ObservableObject
             }
 
             var prepared = installer.PrepareInstall(temp);
-            if (prepared.DestinationParts.Count > 0)
+
+            // Only a pak half plus a lua half is replaced as one mod. A bundle - two lua mods, or
+            // several LogicMods - also has destination parts, and goes the ordinary way below,
+            // exactly as it did before two-part updates existed.
+            if (ModVariantDetectionService.IsPakAndLuaPair(prepared.DestinationParts))
             {
                 StatusMessage = $"Replacing both parts of {mod.Name}...";
                 var replacements = await installer.UpdateHybridAsync(temp, prepared, mod, _backups);

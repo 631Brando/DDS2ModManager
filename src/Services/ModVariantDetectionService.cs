@@ -111,4 +111,13 @@ public static class ModVariantDetectionService
     /// drop files.
     private static PartKind PartKindOf(string dir) =>
         Directory.GetFiles(dir, "*.pak", SearchOption.AllDirectories).Any() ? PartKind.Pak : PartKind.Lua;
+
+    /// Exactly one pak-bearing part and one lua-bearing part: the shape a two-part mod's update
+    /// has to have before both halves are replaced together.
+    ///
+    /// ModArchiveLayoutService.DetectParts also returns bundles - two lua mods under UE4SSMods\,
+    /// two paks under LogicMods\ - because it answers "is this archive laid out by destination",
+    /// not "is this one mod". Those still update the ordinary way, one row at a time.
+    public static bool IsPakAndLuaPair(IReadOnlyList<string> parts) =>
+        parts.Count == 2 && PartKindOf(parts[0]) != PartKindOf(parts[1]);
 }

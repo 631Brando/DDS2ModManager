@@ -44,6 +44,56 @@ public class ArchiveLayoutTests : IDisposable
         Assert.Contains(parts, p => ModArchiveLayoutService.KindOf(p) == ModType.LogicMod);
     }
 
+    /// Only a pak half plus a lua half is replaced as one mod on update. DetectParts also returns
+    /// bundles, and sending one of those down the two-part path failed updates that worked in
+    /// v1.3.0 - they have to take the ordinary route.
+    [Fact]
+    public void A_pak_and_lua_pair_is_updated_as_one_mod()
+    {
+        var root = NewRoot();
+        Touch(Path.Combine(root, "UE4SSMods", "MyMod", "Scripts", "main.lua"), "-- lua");
+        Touch(Path.Combine(root, "LogicMods", "MyMod", "MyMod.pak"));
+
+        Assert.True(ModVariantDetectionService.IsPakAndLuaPair(ModArchiveLayoutService.DetectParts(root)));
+    }
+
+    [Fact]
+    public void A_bundle_of_two_lua_mods_is_not_a_pair()
+    {
+        var root = NewRoot();
+        Touch(Path.Combine(root, "UE4SSMods", "MyMod", "Scripts", "main.lua"), "-- lua");
+        Touch(Path.Combine(root, "UE4SSMods", "MyModLib", "Scripts", "main.lua"), "-- lua");
+
+        var parts = ModArchiveLayoutService.DetectParts(root);
+        Assert.Equal(2, parts.Count);
+        Assert.False(ModVariantDetectionService.IsPakAndLuaPair(parts));
+    }
+
+    [Fact]
+    public void A_bundle_of_two_logic_mods_is_not_a_pair()
+    {
+        var root = NewRoot();
+        Touch(Path.Combine(root, "LogicMods", "A", "A.pak"));
+        Touch(Path.Combine(root, "LogicMods", "B", "B.pak"));
+
+        var parts = ModArchiveLayoutService.DetectParts(root);
+        Assert.Equal(2, parts.Count);
+        Assert.False(ModVariantDetectionService.IsPakAndLuaPair(parts));
+    }
+
+    [Fact]
+    public void Three_parts_are_never_a_pair()
+    {
+        var root = NewRoot();
+        Touch(Path.Combine(root, "UE4SSMods", "MyMod", "Scripts", "main.lua"), "-- lua");
+        Touch(Path.Combine(root, "LogicMods", "MyMod", "MyMod.pak"));
+        Touch(Path.Combine(root, "LogicMods", "Other", "Other.pak"));
+
+        var parts = ModArchiveLayoutService.DetectParts(root);
+        Assert.Equal(3, parts.Count);
+        Assert.False(ModVariantDetectionService.IsPakAndLuaPair(parts));
+    }
+
     /// The game-root-relative form, which the older Nexus packages use.
     [Fact]
     public void Game_root_relative_layout_is_detected()

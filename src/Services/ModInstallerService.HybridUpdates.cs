@@ -29,10 +29,15 @@ public partial class ModInstallerService
         {
             var parts = await Task.Run(() => prepared.DestinationParts
                 .Select(root => (Root: root, Analysis: _analyzer.Analyze(root))).ToArray());
-            var pak = parts.SingleOrDefault(p => p.Analysis.Type is ModType.LogicMod or ModType.PatchMod);
-            var lua = parts.SingleOrDefault(p => p.Analysis.Type == ModType.LuaMod);
-            if (parts.Length != 2 || pak.Analysis == null || lua.Analysis == null || pak.Analysis.ParseFailed)
+            foreach (var warning in parts.SelectMany(p => p.Analysis.Warnings))
+                LoggingService.Instance.Warn(warning);
+
+            var paks = parts.Where(p => IsPakKind(p.Analysis.Type)).ToArray();
+            var luas = parts.Where(p => p.Analysis.Type == ModType.LuaMod).ToArray();
+            if (parts.Length != 2 || paks.Length != 1 || luas.Length != 1 || paks[0].Analysis.ParseFailed)
                 throw new InvalidDataException("Expected one readable pak part and one Lua part.");
+            var pak = paks[0];
+            var lua = luas[0];
 
             var key = NexusModMatcher.KeyForInstalled(selected.Name);
             var sharedName = SharedPartName(prepared.DestinationParts);
@@ -41,9 +46,12 @@ public partial class ModInstallerService
                 throw new InvalidDataException("The archive parts do not both match the installed mod name.");
 
             var registryBefore = _registry.Mods.ToArray();
+            // Matched by KIND, not exact type: a pak gaining a ModActor turns a PatchMod into a
+            // LogicMod between versions, and the old row must still be the one replaced - or both
+            // paks stay mounted.
             var previous = registryBefore.Where(m => NexusModMatcher.KeyForInstalled(m.Name) == key &&
-                (m.Type == pak.Analysis.Type || m.Type == ModType.LuaMod)).ToArray();
-            if (!previous.Contains(selected) || previous.GroupBy(m => m.Type).Any(g => g.Count() > 1) ||
+                (IsPakKind(m.Type) || m.Type == ModType.LuaMod)).ToArray();
+            if (!previous.Contains(selected) || previous.GroupBy(m => IsPakKind(m.Type)).Any(g => g.Count() > 1) ||
                 previous.Any(m => m.UpdateSource is { IsUsable: true } source &&
                     !string.Equals(source.RepositoryUrl, selected.UpdateSource?.RepositoryUrl, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("The installed parts could not be matched unambiguously to this update.");
@@ -166,7 +174,7 @@ public partial class ModInstallerService
 
             ModInfo CreateReplacement(ModAnalysisResult analysis)
             {
-                var old = previous.SingleOrDefault(m => m.Type == analysis.Type);
+                var old = previous.SingleOrDefault(m => IsPakKind(m.Type) == IsPakKind(analysis.Type));
                 var name = old?.Name ?? $"{sharedName ?? selected.Name} ({analysis.Type})";
                 var replacement = CreateMod(sourcePath, analysis, name);
                 if (old != null)
@@ -189,6 +197,8 @@ public partial class ModInstallerService
                 TryCleanup(() => Directory.Delete(prepared.ExtractedRoot, true), prepared.ExtractedRoot);
         }
     }
+
+    private static bool IsPakKind(ModType type) => type is ModType.LogicMod or ModType.PatchMod;
 
     private static void DeletePath(string path, bool isDirectory)
     {
