@@ -3,6 +3,23 @@
 Each version's section is published verbatim as that release's notes on GitHub, and is what the
 in-app "Update available" prompt shows before you agree to install it.
 
+## v1.3.1
+
+### Fixed
+
+- **Updating a mod that ships as a Logic mod plus a UE4SS Lua mod left the old script running.**
+  The update replaced the pak half, then refused the Lua half as already installed, while the mod
+  list showed the new version. Both halves are now checked against the installed mod before
+  either is touched, and replaced together. Each keeps its enabled or disabled state, notes, tags,
+  favourite and Nexus link. If anything fails partway, the previous files and the UE4SS `mods.txt`
+  are put back. An update that contains only one half of a mod you installed
+  as a pair is refused, and the installed mod is left alone. Thanks to TheInfector1 for the fix.
+
+### Trusted Mods
+
+TheInfector1 joins the Trusted Mods list, and their GitHub account (infectedcoolpat-jpg) joins the
+verified update sources.
+
 ## v1.3.0
 
 Drug Dealer Simulator 1 is now supported alongside DDS2, in the same app — and any other Unreal
