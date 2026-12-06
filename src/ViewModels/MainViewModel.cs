@@ -1,4 +1,4 @@
-﻿using System.Collections.Specialized;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Reflection;
 using System.Windows.Data;
@@ -399,7 +399,7 @@ public partial class MainViewModel : ObservableObject
     /// update that simply didn't happen.
     private async Task UpdateModAsync(ModInfo? mod)
     {
-        if (mod == null || _installer == null || _registry == null) return;
+        if (mod == null || _installer == null || _registry == null || IsBusy) return;
 
         // The installer for the game this update belongs to, and the game it belongs to. Captured
         // because the download below is awaited with the window usable, and the fields are replaced
@@ -495,6 +495,45 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
 
+            var prepared = installer.PrepareInstall(temp);
+            if (prepared.DestinationParts.Count > 0)
+            {
+                StatusMessage = $"Replacing both parts of {mod.Name}...";
+                var replacements = await installer.UpdateHybridAsync(temp, prepared, mod, _backups);
+                if (IsStaleGameContext(updateContext)) return;
+
+                var version = ModUpdateService.NormalizeVersion(release.TagName);
+                foreach (var replacement in replacements)
+                {
+                    var old = Mods.FirstOrDefault(m => m.Id == replacement.Id);
+                    if (old != null) Mods.Remove(old);
+                    replacement.LatestVersion = version;
+                    replacement.LastUpdateCheck = DateTime.Now;
+                    if (replacement.UpdateUrlChanged)
+                        log.Warn($"'{replacement.Name}' changed update address to {replacement.ModUpdateUrl ?? "none"}.");
+                    Mods.Add(replacement);
+                    ResolveNexusFor(replacement);
+                }
+
+                _registry.Save();
+                _history?.Record(mod.Name, "Updated", from: mod.InstalledVersion, to: version,
+                    notes: release.Body, source: source.RepositoryUrl);
+                ReportModsOnlyPretendingToBeDisabled();
+                RunCompatibilityCheck();
+                RefreshModUpdateBanner();
+                log.Success($"Both parts of '{mod.Name}' updated to {release.TagName}.");
+                try { File.Delete(temp); } catch { }
+                return;
+            }
+
+            if (installer.RequiresHybridArchive(mod))
+            {
+                if (prepared.IsTempExtraction)
+                    try { Directory.Delete(prepared.ExtractedRoot, true); } catch { }
+                log.Error($"The update for '{mod.Name}' did not contain both its pak and Lua parts. The installed mod was left in place.");
+                return;
+            }
+
             // 2. Keep a copy of what is about to be replaced.
             //
             // The download-before-uninstall order above protects against a failed download. This
@@ -512,7 +551,7 @@ public partial class MainViewModel : ObservableObject
             //    type-checked and conflict-scanned exactly like any other install.
             // The type says which half of a two-part mod this row is, so the replacement row that
             // comes back is the matching one rather than whichever part installed first.
-            var installed = await installer.InstallAsync(temp, mod.Type);
+            var installed = await installer.InstallAsync(temp, mod.Type, prepared);
             if (installed == null)
             {
                 log.Error($"'{mod.Name}' was removed but the new version could not be installed. " +

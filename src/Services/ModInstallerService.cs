@@ -25,7 +25,7 @@ public class PreparedInstall
 /// will load any pak/logicmod pak it finds regardless of any in-game toggle. Lua mods
 /// are the one exception - UE4SS itself honors mods.txt, so disabling those is just a
 /// config edit and the files never move.
-public class ModInstallerService
+public partial class ModInstallerService
 {
     private readonly GameInstallation _game;
     private readonly ModAnalyzerService _analyzer;
@@ -171,26 +171,7 @@ public class ModInstallerService
                 log.Info($"'{clash.Name}' is already installed as {clash.Type}, so this half is listed as '{name}'.");
             }
 
-            var mod = new ModInfo
-            {
-                Name = name,
-                Type = analysis.Type,
-                SourcePath = originalSourcePath,
-                ContainedAssetPaths = analysis.AssetPaths,
-                HasModActor = analysis.HasModActor,
-                DataTableAppends = analysis.DataTableAppends,
-                // The analyzer scans appends for anything with a ModActor, so a mod that has one
-                // has definitively been checked - even if the result was "merges nothing".
-                DataTableScanCompleted = analysis.HasModActor,
-
-                UpdateSource = analysis.UpdateSource,
-
-                // Pinned here, at install time, from the copy the user actually downloaded -
-                // which for a Nexus download is a copy Nexus scanned. ModInfo.UpdateUrlChanged
-                // compares against this later, so a mod that starts pointing somewhere new is
-                // visible rather than silently followed.
-                InstalledUpdateUrl = analysis.UpdateSource?.DeclaredUrl
-            };
+            var mod = CreateMod(originalSourcePath, analysis, name);
 
             switch (analysis.Type)
             {
@@ -237,6 +218,30 @@ public class ModInstallerService
         }
     }
 
+    private static ModInfo CreateMod(string sourcePath, ModAnalysisResult analysis, string name)
+    {
+        return new ModInfo
+        {
+            Name = name,
+            Type = analysis.Type,
+            SourcePath = sourcePath,
+            ContainedAssetPaths = analysis.AssetPaths,
+            HasModActor = analysis.HasModActor,
+            DataTableAppends = analysis.DataTableAppends,
+            // The analyzer scans appends for anything with a ModActor, so a mod that has one
+            // has definitively been checked - even if the result was "merges nothing".
+            DataTableScanCompleted = analysis.HasModActor,
+
+            UpdateSource = analysis.UpdateSource,
+
+            // Pinned here, at install time, from the copy the user actually downloaded -
+            // which for a Nexus download is a copy Nexus scanned. ModInfo.UpdateUrlChanged
+            // compares against this later, so a mod that starts pointing somewhere new is
+            // visible rather than silently followed.
+            InstalledUpdateUrl = analysis.UpdateSource?.DeclaredUrl
+        };
+    }
+
     /// The one name an archive's parts share, or null.
     ///
     /// A manifest names the MOD, and both halves ARE that mod - but only one half carries the file.
@@ -264,9 +269,9 @@ public class ModInstallerService
     }
 
     /// Convenience wrapper for the common case (no variants to choose between).
-    public async Task<ModInfo?> InstallAsync(string sourcePath, ModType? preferType = null)
+    public async Task<ModInfo?> InstallAsync(string sourcePath, ModType? preferType = null, PreparedInstall? prepared = null)
     {
-        var prepared = PrepareInstall(sourcePath);
+        prepared ??= PrepareInstall(sourcePath);
 
         // A two-part archive has to install BOTH parts here too, not just the first thing the
         // analyzer happens to type.
@@ -609,7 +614,7 @@ public class ModInstallerService
     private static readonly Regex FlatOnlyBlueprintLoop =
         new(@"pairs\s*\(\s*LogicModsDir\s*\.\s*__files\s*\)", RegexOptions.Compiled);
 
-    private void InstallPakTriple(string workingDir, string destFolder, ModInfo mod)
+    private string PakInstallFolder(string workingDir, string destFolder, ModInfo mod)
     {
         // Logic mods go in their OWN subfolder, named after the pak. That is the layout UE4SS's
         // BPModLoaderMod expects, what every deploy script produces, and what Enable() restores
@@ -639,6 +644,12 @@ public class ModInstallerService
         if (mod.Type == ModType.PatchMod && !_game.Profile.IsBuiltIn)
             destFolder = GenericPatchModFolder(PakBaseName(workingDir) ?? mod.Name);
 
+        return destFolder;
+    }
+
+    private void InstallPakTriple(string workingDir, string destFolder, ModInfo mod)
+    {
+        destFolder = PakInstallFolder(workingDir, destFolder, mod);
         Directory.CreateDirectory(destFolder);
         var moved = new List<string>();
 
@@ -690,8 +701,7 @@ public class ModInstallerService
         }
 
         Directory.CreateDirectory(_game.UE4SSModsPath);
-        var scriptsDir = Directory.GetDirectories(workingDir, "Scripts", SearchOption.AllDirectories).FirstOrDefault();
-        var modRoot = scriptsDir != null ? Path.GetDirectoryName(scriptsDir)! : workingDir;
+        var modRoot = LuaSourceRoot(workingDir);
 
         // The folder on disk is named after the SOURCE folder, never after mod.Name.
         //
@@ -723,6 +733,12 @@ public class ModInstallerService
         mod.InstallFiles = new List<string> { destDir };
         _lua.SetEnabled(_game, folderName, true);
         return true;
+    }
+
+    private static string LuaSourceRoot(string workingDir)
+    {
+        var scriptsDir = Directory.GetDirectories(workingDir, "Scripts", SearchOption.AllDirectories).FirstOrDefault();
+        return scriptsDir != null ? Path.GetDirectoryName(scriptsDir)! : workingDir;
     }
 
     private void CopyDirectoryRecursive(string source, string dest)
