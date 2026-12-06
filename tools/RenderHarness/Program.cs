@@ -153,6 +153,21 @@ internal static class Program
         await RenderPickerAsync(vm, "picker-tall-leftovers.png",
             p => ((Button)p.FindName("LeftoverToggle")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)), height: 1500);
         await RenderPickerAsync(vm, "picker-search-nomatch.png", p => ((TextBox)p.FindName("SearchBox")).Text = "zzzz");
+
+        await RenderCreditsAsync("credits.png");
+    }
+
+    /// Rendered tall enough that the whole scroll area shows in one image.
+    private static async Task RenderCreditsAsync(string file)
+    {
+        var credits = new CreditsWindow();
+        var content = (FrameworkElement)credits.Content;
+        credits.Content = null;
+
+        var host = new Border { Background = credits.Background, Child = content, Resources = credits.Resources };
+        host.SetValue(TextElement.FontFamilyProperty, credits.FontFamily);
+        host.SetValue(TextElement.ForegroundProperty, credits.Foreground);
+        await RenderAsync(host, credits.Width, 1500, file);
     }
 
     /// What MarkActiveEntry and SetupForGameAsync leave behind for the header, minus the setup -

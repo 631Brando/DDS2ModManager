@@ -82,6 +82,18 @@
                     </StackPanel>
                 </Border>
 
+                <Border Style="{StaticResource Entry}">
+                    <StackPanel>
+                        <TextBlock Text="TheInfector1" Style="{StaticResource PersonName}"/>
+                        <TextBlock Style="{StaticResource Role}"
+                                   Text="Contributor. Fixed updating for mods that ship as a pak and a Lua mod together, so both halves update as one."/>
+                        <Button Style="{StaticResource Link}" Content="nexusmods.com/profile/TheInfector1" Click="Link_Click"
+                                Tag="https://www.nexusmods.com/profile/TheInfector1"/>
+                        <Button Style="{StaticResource Link}" Content="github.com/infectedcoolpat-jpg" Click="Link_Click"
+                                Tag="https://github.com/infectedcoolpat-jpg"/>
+                    </StackPanel>
+                </Border>
+
                 <TextBlock Text="Built with" Style="{StaticResource SectionHeading}"/>
 
                 <Border Style="{StaticResource Entry}">
