@@ -3,6 +3,14 @@
 Each version's section is published verbatim as that release's notes on GitHub, and is what the
 in-app "Update available" prompt shows before you agree to install it.
 
+## v1.3.2
+
+### Credits
+
+TheInfector1 is now listed under Contributors on the Credits page (More → Credits), with links to
+their Nexus profile and GitHub account, for the fix to updating mods that ship as a Logic mod plus
+a Lua mod.
+
 ## v1.3.1
 
 ### Fixed
