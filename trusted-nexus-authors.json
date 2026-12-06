@@ -24,7 +24,7 @@
     "  addedBy  optional. Who added the entry, so a stale one can be chased up."
   ],
   "schema": 1,
-  "updated": "2026-08-16",
+  "updated": "2026-12-06",
   "authors": [
     {
       "name": "brando136",
@@ -39,6 +39,11 @@
     {
       "name": "huslaa",
       "note": "Long-running DDS2 modding tools and gameplay mods.",
+      "addedBy": "631Brando"
+    },
+    {
+      "name": "TheInfector1",
+      "note": "Contributor to DDS Mod Manager.",
       "addedBy": "631Brando"
     }
   ]

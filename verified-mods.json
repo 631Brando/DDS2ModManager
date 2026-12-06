@@ -20,7 +20,7 @@
     "  verifiedBy  optional. Who added the entry, so a stale one can be chased up."
   ],
   "schema": 1,
-  "updated": "2026-08-16",
+  "updated": "2026-12-06",
   "entries": [
     {
       "owner": "631Brando",
@@ -30,6 +30,11 @@
     {
       "owner": "mifsopo1",
       "note": "Contributor to DDS2 Mod Manager.",
+      "verifiedBy": "631Brando"
+    },
+    {
+      "owner": "infectedcoolpat-jpg",
+      "note": "Contributor to DDS Mod Manager. TheInfector1 on Nexus Mods.",
       "verifiedBy": "631Brando"
     }
   ]

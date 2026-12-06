@@ -89,7 +89,11 @@ public class TrustedNexusAuthorList
 
             // Publishes a mod installer and gameplay mods for BOTH games, as two separate products.
             // Listed without a games filter, which means both - see TrustedNexusAuthor.Games.
-            new TrustedNexusAuthor { Name = "huslaa", Note = "Long-running modding tools and gameplay mods." }
+            new TrustedNexusAuthor { Name = "huslaa", Note = "Long-running modding tools and gameplay mods." },
+
+            // GitHub: infectedcoolpat-jpg, which is in verified-mods.json separately - the two lists
+            // never imply each other (see the type comment below).
+            new TrustedNexusAuthor { Name = "TheInfector1", Note = "Contributor to DDS Mod Manager." }
         }
     };
 }
